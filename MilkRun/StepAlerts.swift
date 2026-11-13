@@ -21,6 +21,10 @@ enum StepAlerts {
 
     /// Replace all pending alerts with ones matching the session's current timing.
     /// Paused or finished sessions get none.
+    /// Step alerts arrive this early, so the screen is awake and she can watch
+    /// the Live Activity count the last seconds down to the change.
+    static let leadTime: TimeInterval = 5
+
     static func reschedule(for run: RunState?, sound: Bool) {
         center.removeAllPendingNotificationRequests()
         guard let run, run.phase == .running else { return }
@@ -30,10 +34,10 @@ enum StepAlerts {
             guard let date = run.date(atPosition: run.stepEnd(i - 1)), date > now else { continue }
             let step = run.steps[i]
             let content = UNMutableNotificationContent()
-            content.title = step.summary
+            content.title = "Next: \(step.summary)"
             content.body = step.tip
             content.sound = sound ? UNNotificationSound(named: UNNotificationSoundName("bell-\(step.mode.rawValue).caf")) : nil
-            add("step-\(i)", content, at: date, now: now)
+            add("step-\(i)", content, at: date.addingTimeInterval(-leadTime), now: now)
         }
 
         if let date = run.date(atPosition: run.total), date > now {

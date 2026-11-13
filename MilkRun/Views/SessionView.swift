@@ -1,8 +1,10 @@
+import SwiftData
 import SwiftUI
 
 struct SessionView: View {
     let recipeID: Int
     @Environment(SessionEngine.self) private var engine
+    @Query(sort: \LogEntry.startedAt, order: .reverse) private var entries: [LogEntry]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var showGuide = false
@@ -107,13 +109,6 @@ struct SessionView: View {
                           systemImage: "bell.slash")
                 }
             }
-        } else if engine.alertsAllowed == nil, run.phase == .ready {
-            Section {
-                Label("When you tap Start, Milk Run will ask to send alerts so you hear each step change in other apps or with the phone locked.",
-                      systemImage: "bell.badge")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 
@@ -157,6 +152,12 @@ struct SessionView: View {
             }
             .buttonStyle(.bordered)
             .disabled(!engine.isActive)
+
+            if run.phase == .ready, let last = entries.first {
+                Text("Last session \(last.startedAt.formatted(.relative(presentation: .named))).")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .controlSize(.large)
         .padding(.horizontal)
