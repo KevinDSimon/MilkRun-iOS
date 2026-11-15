@@ -6,6 +6,7 @@ import WidgetKit
 struct MilkRunWidgets: WidgetBundle {
     var body: some Widget {
         PumpLiveActivity()
+        LastPumpedWidget()
     }
 }
 

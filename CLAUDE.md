@@ -7,8 +7,9 @@ Step changes must alert her when the app is in the background or the phone is lo
 
 ## Structure
 - `MilkRun/` app target. `SessionEngine.swift` is the timer (clock-date based, persisted to UserDefaults so it survives the app closing). `StepAlerts.swift` schedules notifications, `LiveActivity.swift` drives the Live Activity, `Chime.swift` plays in-app sounds. Views in `Views/`. Log stored with SwiftData (`LogEntry`).
-- `MilkRunLiveActivity/` widget extension (Live Activity only for now; a home-screen widget would go here).
-- `Shared/` compiled into both targets (`PumpMode`, colours, `PumpActivityAttributes`).
+- `MilkRunLiveActivity/` widget extension: the Live Activity and the medium home-screen widget (`LastPumpedWidget.swift`: last pumped plus a shortcut per session length).
+- `Shared/` compiled into both targets (`PumpMode`, colours, `PumpActivityAttributes`, `Recipes`, `WidgetShared`).
+- The app hands the latest log entry to the widget through App Group `group.com.kevinsimon.milkrun` (`SharedStore`). Widget taps open `milkrun://session/<minutes>` or `milkrun://log`, handled in `HomeView`.
 - `MilkRun/Sounds/*.caf` bell sounds, rendered from the web app's bell recipe.
 - Project uses folder-synced groups: new files in these folders are picked up automatically.
 

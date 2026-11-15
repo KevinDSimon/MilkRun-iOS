@@ -1,17 +1,20 @@
 import SwiftData
 import SwiftUI
+import WidgetKit
 
 /// Two tabs: start a session, and review the log.
 struct HomeView: View {
     @Environment(SessionEngine.self) private var engine
+    @Query(sort: \LogEntry.startedAt, order: .reverse) private var entries: [LogEntry]
     @State private var tab = Tab.sessions
+    @State private var sessionPath: [Int] = []
 
     enum Tab { case sessions, log }
 
     var body: some View {
         TabView(selection: $tab) {
             SwiftUI.Tab("Sessions", systemImage: "timer", value: Tab.sessions) {
-                SessionsTab()
+                SessionsTab(path: $sessionPath)
             }
             SwiftUI.Tab("Log", systemImage: "list.bullet.rectangle", value: Tab.log) {
                 LogTab()
@@ -21,6 +24,38 @@ struct HomeView: View {
             // A session restored after the app was closed lives on the Sessions tab.
             if engine.run != nil { tab = .sessions }
         }
+        .onOpenURL(perform: open)
+        // Hand the latest session to the home-screen widget whenever the log changes.
+        .task(id: latestSession) {
+            guard SharedStore.lastSession != latestSession else { return }
+            SharedStore.lastSession = latestSession
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    private var latestSession: LastSession? {
+        entries.first.map { LastSession(startedAt: $0.startedAt, minutes: $0.minutes, ounces: $0.total) }
+    }
+
+    /// Links from the widget: `milkrun://session/20` opens that session, `milkrun://log` the log.
+    private func open(_ url: URL) {
+        guard url.scheme == DeepLink.scheme else { return }
+        switch url.host() {
+        case "log":
+            tab = .log
+        case "session":
+            guard let id = Int(url.lastPathComponent), Recipes.recipe(id: id) != nil else { return }
+            tab = .sessions
+            // A session that's running, paused or waiting to be logged stays on screen.
+            if let run = engine.run, engine.isActive || run.phase == .finished {
+                sessionPath = [run.recipeID]
+                return
+            }
+            engine.closeIfIdle()
+            sessionPath = [id]
+        default:
+            break
+        }
     }
 }
 
@@ -28,7 +63,7 @@ struct HomeView: View {
 struct SessionsTab: View {
     @Environment(SessionEngine.self) private var engine
     @Query(sort: \LogEntry.startedAt, order: .reverse) private var entries: [LogEntry]
-    @State private var path: [Int] = []
+    @Binding var path: [Int]
     @State private var showGuide = false
 
     var body: some View {

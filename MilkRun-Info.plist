@@ -7,5 +7,17 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- milkrun:// links opened by the home-screen widget. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.kevinsimon.milkrun</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>milkrun</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
