@@ -2,17 +2,21 @@ import SwiftData
 import SwiftUI
 
 /// After a session: how much from each side, plus a few details.
+/// With no `run`, it logs a session pumped without the timer.
 struct LogSheet: View {
-    let run: RunState
+    let run: RunState?
     let onDone: () -> Void
     @Environment(\.modelContext) private var context
     @State private var left = 0.0
     @State private var right = 0.0
-    @State private var vacuum: Int
-    @State private var minutes: Int
+    @State private var vacuum: Int?
+    @State private var minutes: Int?
+    @State private var when = Date()
     @State private var note = ""
     @State private var confirmDiscard = false
     @FocusState private var focused: Bool
+
+    private var isManual: Bool { run == nil }
 
     init(run: RunState, minutes: Int, vacuum: Int, onDone: @escaping () -> Void) {
         self.run = run
@@ -21,13 +25,27 @@ struct LogSheet: View {
         _vacuum = State(initialValue: vacuum)
     }
 
+    /// Log without the timer: time defaults to now, minutes blank, vacuum "Not sure".
+    init(onDone: @escaping () -> Void) {
+        self.run = nil
+        self.onDone = onDone
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Label("Before you power off, turn the vacuum down to L1 or L2. Your Spectra starts the next session on its last settings.",
-                          systemImage: "dial.low")
-                        .font(.subheadline)
+                if isManual {
+                    Section {
+                        DatePicker("When", selection: $when, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+                    } footer: {
+                        Text("Pumped without the timer? Add it here.")
+                    }
+                } else {
+                    Section {
+                        Label("Before you power off, turn the vacuum down to L1 or L2. Your Spectra starts the next session on its last settings.",
+                              systemImage: "dial.low")
+                            .font(.subheadline)
+                    }
                 }
 
                 Section {
@@ -41,10 +59,21 @@ struct LogSheet: View {
 
                 Section {
                     Picker("Highest vacuum", selection: $vacuum) {
-                        ForEach(1...12, id: \.self) { Text("L\($0)").tag($0) }
+                        if isManual { Text("Not sure").tag(Int?.none) }
+                        ForEach(1...12, id: \.self) { Text("L\($0)").tag(Int?.some($0)) }
                     }
-                    Stepper(value: $minutes, in: 1...120) {
-                        LabeledContent("Minutes", value: "\(minutes)")
+                    if isManual {
+                        LabeledContent("Minutes") {
+                            TextField("Optional", value: $minutes, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                                .focused($focused)
+                        }
+                    } else {
+                        Stepper(value: Binding { minutes ?? 1 } set: { minutes = $0 }, in: 1...120) {
+                            LabeledContent("Minutes", value: "\(minutes ?? 1)")
+                        }
                     }
                 }
 
@@ -54,7 +83,7 @@ struct LogSheet: View {
                         .focused($focused)
                 }
             }
-            .navigationTitle("Log Session")
+            .navigationTitle(isManual ? "Log a Session" : "Log Session")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -69,8 +98,8 @@ struct LogSheet: View {
                     Button("Done") { focused = false }
                 }
             }
-            .confirmationDialog("Discard this session without logging it?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard Session", role: .destructive, action: onDone)
+            .confirmationDialog(isManual ? "Discard this entry?" : "Discard this session without logging it?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(isManual ? "Discard Entry" : "Discard Session", role: .destructive, action: onDone)
                 Button("Keep Editing", role: .cancel) {}
             }
         }
@@ -78,13 +107,19 @@ struct LogSheet: View {
     }
 
     private func save() {
+        // Matches the web app: blank minutes are stored as 0, and a manual entry has no recipe.
+        let recipe: String = switch run?.recipeID {
+        case nil: ""
+        case 0: "Test"
+        case let id?: "\(id) min"
+        }
         context.insert(LogEntry(
-            startedAt: run.startedAt ?? Date(),
-            minutes: minutes,
+            startedAt: run.map { $0.startedAt ?? Date() } ?? min(when, Date()),
+            minutes: max(0, minutes ?? 0),
             left: left,
             right: right,
             vacuum: vacuum,
-            recipe: run.recipeID == 0 ? "Test" : "\(run.recipeID) min",
+            recipe: recipe,
             note: String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
         ))
         onDone()

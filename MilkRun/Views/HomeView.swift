@@ -65,10 +65,11 @@ struct SessionsTab: View {
     }
 }
 
-/// Today's totals and every logged session. Export is the only action.
+/// Today's totals and every logged session. Add an entry by hand, or export.
 struct LogTab: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \LogEntry.startedAt, order: .reverse) private var entries: [LogEntry]
+    @State private var showManualLog = false
 
     var body: some View {
         NavigationStack {
@@ -85,13 +86,20 @@ struct LogTab: View {
             }
             .navigationTitle("Log")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     ShareLink(item: CSVExport(entries), preview: SharePreview("Milk Run log")) {
                         Label("Export CSV", systemImage: "square.and.arrow.up")
                     }
                     .disabled(entries.isEmpty)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showManualLog = true } label: {
+                        Label("Log without the timer", systemImage: "plus")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
             }
+            .sheet(isPresented: $showManualLog) { LogSheet { showManualLog = false } }
         }
     }
 
@@ -179,7 +187,7 @@ struct LogRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.startedAt, format: .dateTime.hour().minute())
                     .monospacedDigit()
-                Text("\(entry.recipe) · \(entry.minutes) min")
+                Text(summary)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 if !detail.isEmpty {
@@ -199,6 +207,12 @@ struct LogRow: View {
             .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// "20 min · 18 min", or just "Session" for a manual entry with no minutes.
+    private var summary: String {
+        let name = entry.recipe.isEmpty ? "Session" : entry.recipe
+        return entry.minutes > 0 ? "\(name) · \(entry.minutes) min" : name
     }
 
     private var detail: String {
