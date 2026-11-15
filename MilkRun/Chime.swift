@@ -9,6 +9,45 @@ final class Chime {
     private var players: [String: AVAudioPlayer] = [:]
     private let haptic = UINotificationFeedbackGenerator()
     private let tap = UIImpactFeedbackGenerator(style: .light)
+    /// Plays a sound at zero volume on a loop while a session runs. iOS keeps an
+    /// app that is playing audio awake in the background, so the engine can move
+    /// the Live Activity to each new step with the phone locked.
+    private var keepAwakePlayer: AVAudioPlayer?
+    private var interruptionObserver: NSObjectProtocol?
+
+    func keepAwake(_ on: Bool) {
+        if on {
+            if keepAwakePlayer == nil {
+                prepare()
+                guard let url = Bundle.main.url(forResource: "pip", withExtension: "caf"),
+                      let p = try? AVAudioPlayer(contentsOf: url) else { return }
+                p.volume = 0
+                p.numberOfLoops = -1
+                keepAwakePlayer = p
+                // A phone call or Siri stops playback; start again when it's over.
+                interruptionObserver = NotificationCenter.default.addObserver(
+                    forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+                ) { [weak self] note in
+                    let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                        .flatMap(AVAudioSession.InterruptionType.init)
+                    guard type == .ended else { return }
+                    MainActor.assumeIsolated { self?.resumeKeepAwake() }
+                }
+            }
+            resumeKeepAwake()
+        } else if let p = keepAwakePlayer {
+            p.stop()
+            keepAwakePlayer = nil
+            if let o = interruptionObserver { NotificationCenter.default.removeObserver(o) }
+            interruptionObserver = nil
+        }
+    }
+
+    private func resumeKeepAwake() {
+        guard let p = keepAwakePlayer, !p.isPlaying else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        p.play()
+    }
 
     func prepare() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])

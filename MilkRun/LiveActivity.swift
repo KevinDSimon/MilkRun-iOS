@@ -4,8 +4,8 @@ import Foundation
 /// Starts, updates and ends the session's Live Activity to match the engine.
 @MainActor
 enum LiveActivity {
-    private static var current: Activity<PumpActivityAttributes>? {
-        Activity<PumpActivityAttributes>.activities.first
+    private static func sessionID(_ run: RunState) -> String {
+        run.startedAt.map { String(Int($0.timeIntervalSince1970)) } ?? ""
     }
 
     static func sync(run: RunState?) {
@@ -17,10 +17,22 @@ enum LiveActivity {
         // No stale date: re-rendering at the end of a step crashed the system renderer.
         let content = ActivityContent(state: state, staleDate: nil)
 
+        let id = sessionID(run)
+        var current: Activity<PumpActivityAttributes>?
+        for activity in Activity<PumpActivityAttributes>.activities {
+            if current == nil, activity.attributes.sessionID == id, activity.activityState == .active {
+                current = activity
+            } else {
+                // Left over from an earlier session: its title and step bar are wrong.
+                Task { await activity.end(nil, dismissalPolicy: .immediate) }
+            }
+        }
+
         if let activity = current {
             Task { await activity.update(content) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-            let attributes = PumpActivityAttributes(title: run.title, stepModes: run.steps.map(\.mode))
+            let attributes = PumpActivityAttributes(
+                title: run.title, sessionID: id, stepModes: run.steps.map(\.mode))
             _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
         }
     }

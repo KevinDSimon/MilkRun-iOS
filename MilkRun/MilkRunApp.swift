@@ -21,6 +21,7 @@ struct MilkRunApp: App {
         .modelContainer(for: LogEntry.self)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { engine.appBecameActive() }
+            if phase == .background { engine.appEnteredBackground() }
         }
     }
 }

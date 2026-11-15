@@ -8,6 +8,9 @@ import Foundation
 /// time runs out, the activity goes "stale" and shows the next step instead.
 struct PumpActivityAttributes: ActivityAttributes {
     var title: String  // "20 minute session"
+    /// Which session this card belongs to (its start time), so a card left over
+    /// from an earlier session is replaced instead of reused.
+    var sessionID: String = ""
     /// Mode of every step, for the segmented step bar.
     var stepModes: [PumpMode] = []
 

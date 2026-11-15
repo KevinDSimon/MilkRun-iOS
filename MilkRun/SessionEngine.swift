@@ -68,6 +68,9 @@ final class SessionEngine {
     private var announcedIndex = 0
     private var pippedKey = ""
     private let chime = Chime()
+    /// True while the app is in the background or the phone is locked.
+    /// Alerts handle sounds then, so in-app chimes stay quiet.
+    private var inBackground = false
     private static let storeKey = "runState"
 
     init() {
@@ -189,12 +192,19 @@ final class SessionEngine {
 
     /// App came to the front: catch up silently (alerts already went off) and refresh.
     func appBecameActive() {
+        inBackground = false
         now = Date()
         if let r = run, isActive {
             if r.isComplete(at: now) { finish(auto: false) } else { announcedIndex = r.stepIndex(at: now) }
         }
         Task { alertsAllowed = await StepAlerts.isAllowed() }
         changed()
+    }
+
+    /// App went to the background or the phone locked. A running session keeps
+    /// ticking (see `Chime.keepAwake`) so the Live Activity follows each step.
+    func appEnteredBackground() {
+        inBackground = true
     }
 
     private func requestAlerts() async {
@@ -211,8 +221,9 @@ final class SessionEngine {
         now = t
         guard let r = run, r.phase == .running else { return }
 
-        // A long gap means we were in the background; the alerts already sounded.
-        let silent = gap > 2
+        // In the background the alerts sound instead. A long gap means the app
+        // was asleep and those alerts already went off.
+        let silent = inBackground || gap > 2
         if r.isComplete(at: t) { finish(auto: !silent); return }
         let i = r.stepIndex(at: t)
         if i != announcedIndex {
@@ -249,6 +260,7 @@ final class SessionEngine {
     private func changed() {
         updateTicker()
         UIApplication.shared.isIdleTimerDisabled = isRunning
+        chime.keepAwake(isRunning)
         save()
         StepAlerts.reschedule(for: run, sound: soundOn)
         LiveActivity.sync(run: run)
