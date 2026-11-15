@@ -40,18 +40,10 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B1000000000000000000A211 /* Exceptions for "MilkRun" folder in "MilkRun" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				MilkRun.entitlements,
-			);
-			target = B1000000000000000000A601 /* MilkRun */;
-		};
 		B1000000000000000000A212 /* Exceptions for "MilkRunLiveActivity" folder in "MilkRunLiveActivity" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				MilkRunLiveActivity.entitlements,
 			);
 			target = B1000000000000000000A602 /* MilkRunLiveActivity */;
 		};
@@ -60,9 +52,6 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B1000000000000000000A201 /* MilkRun */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				B1000000000000000000A211 /* Exceptions for "MilkRun" folder in "MilkRun" target */,
-			);
 			path = MilkRun;
 			sourceTree = "<group>";
 		};
@@ -313,9 +302,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MilkRun-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Milk Run";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_FILE = "MilkRun-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -341,9 +330,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MilkRun-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Milk Run";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_FILE = "MilkRun-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
