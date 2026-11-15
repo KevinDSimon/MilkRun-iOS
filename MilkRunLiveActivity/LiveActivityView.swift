@@ -34,7 +34,7 @@ struct PumpLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Cycle \(state.cycle) · Vacuum L\(state.vacuum)")
+                        Text(state.settings)
                             .font(.subheadline.weight(.semibold))
                         SessionLine(state: state)
                             .font(.subheadline)
@@ -47,14 +47,14 @@ struct PumpLiveActivity: Widget {
             } compactLeading: {
                 HStack(spacing: 4) {
                     Image(systemName: state.mode.symbol)
-                    Text("L\(state.vacuum)")
+                    Text(state.mode == .rest ? "Off" : "L\(state.vacuum)")
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(state.mode.color)
-                .accessibilityLabel("\(state.mode.name), vacuum L\(state.vacuum)")
+                .accessibilityLabel(state.mode == .rest ? "Rest, pump off" : "\(state.mode.name), vacuum L\(state.vacuum)")
             } compactTrailing: {
                 StepCountdown(state: state)
                     .foregroundStyle(state.mode.color)
@@ -80,7 +80,7 @@ private struct LockScreenView: View {
                     Label(state.mode.name, systemImage: state.mode.symbol)
                         .font(.headline)
                         .foregroundStyle(state.mode.color)
-                    Text("Cycle \(state.cycle) · Vacuum L\(state.vacuum)")
+                    Text(state.settings)
                         .font(.subheadline)
                 }
                 .layoutPriority(1)

@@ -199,9 +199,9 @@ private struct Readout: View {
                 .accessibilityHidden(true)
 
             HStack {
-                Setting(name: "Cycle", value: "\(step.cycle)")
+                Setting(name: "Cycle", value: step.mode == .rest ? "--" : "\(step.cycle)")
                 Divider().frame(height: 36)
-                Setting(name: "Vacuum", value: "L\(step.vacuum)")
+                Setting(name: "Vacuum", value: step.mode == .rest ? "OFF" : "L\(step.vacuum)")
             }
         }
         .padding(.vertical, 8)
@@ -266,7 +266,7 @@ private struct StepRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.mode.name)
                     .fontWeight(state == .current ? .semibold : .regular)
-                Text("Cycle \(step.cycle) · L\(step.vacuum)")
+                Text(step.settings)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -287,6 +287,6 @@ private struct StepRow: View {
             }
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(number), \(step.mode.name), \(clockString(step.seconds)), cycle \(step.cycle), vacuum L\(step.vacuum)\(state == .done ? ", done" : state == .current ? ", current" : "")")
+        .accessibilityLabel("Step \(number), \(step.mode.name), \(clockString(step.seconds)), \(step.mode == .rest ? "pump off" : "cycle \(step.cycle), vacuum L\(step.vacuum)")\(state == .done ? ", done" : state == .current ? ", current" : "")")
     }
 }

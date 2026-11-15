@@ -51,7 +51,7 @@ final class Chime {
 
     func prepare() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-        for name in ["bell-letdown", "bell-expression", "bell-done", "pip"] where players[name] == nil {
+        for name in ["bell-letdown", "bell-expression", "bell-rest", "bell-done", "pip"] where players[name] == nil {
             if let url = Bundle.main.url(forResource: name, withExtension: "caf"),
                let p = try? AVAudioPlayer(contentsOf: url) {
                 p.prepareToPlay()

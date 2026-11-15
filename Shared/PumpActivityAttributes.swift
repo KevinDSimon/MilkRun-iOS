@@ -35,6 +35,9 @@ struct PumpActivityAttributes: ActivityAttributes {
         var next: String?
 
         var isPaused: Bool { pausedStepRemaining != nil }
+
+        /// "Cycle 54 · Vacuum L5–8", or "Pump off" during a rest.
+        var settings: String { mode == .rest ? "Pump off" : "Cycle \(cycle) · Vacuum L\(vacuum)" }
     }
 }
 

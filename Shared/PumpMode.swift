@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// The two Spectra modes. Letdown is the fast "massage" mode (cycle fixed at 70).
+/// The two Spectra modes, plus rest (pump off) for power pumping.
+/// Letdown is the fast "massage" mode (cycle fixed at 70).
 enum PumpMode: String, Codable, Hashable {
     case letdown
     case expression
+    case rest
 
     var name: String {
         switch self {
         case .letdown: "Letdown"
         case .expression: "Expression"
+        case .rest: "Rest"
         }
     }
 
@@ -17,6 +20,7 @@ enum PumpMode: String, Codable, Hashable {
         switch self {
         case .letdown: "water.waves"
         case .expression: "drop.fill"
+        case .rest: "pause.circle.fill"
         }
     }
 
@@ -24,6 +28,7 @@ enum PumpMode: String, Codable, Hashable {
         switch self {
         case .letdown: .letdown
         case .expression: .expression
+        case .rest: .rest
         }
     }
 
@@ -31,6 +36,7 @@ enum PumpMode: String, Codable, Hashable {
         switch self {
         case .letdown: .letdownSoft
         case .expression: .expressionSoft
+        case .rest: .restSoft
         }
     }
 }
@@ -41,6 +47,8 @@ extension Color {
     static let expression = Color(light: 0x2F6FAE, dark: 0x7FB2E5)
     static let letdownSoft = Color(light: 0xF6E3EA, dark: 0x3A2230)
     static let expressionSoft = Color(light: 0xDFEAF6, dark: 0x1B2D42)
+    static let rest = Color(light: 0x8A6D3B, dark: 0xD6B47A)
+    static let restSoft = Color(light: 0xF1E9DA, dark: 0x33291B)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
