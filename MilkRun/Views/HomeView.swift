@@ -2,21 +2,24 @@ import SwiftData
 import SwiftUI
 import WidgetKit
 
-/// Two tabs: start a session, and review the log.
+/// Three tabs: start a session, see trends, and review the log.
 struct HomeView: View {
     @Environment(SessionEngine.self) private var engine
     @Query(sort: \LogEntry.startedAt, order: .reverse) private var entries: [LogEntry]
     @State private var tab = Tab.sessions
     @State private var sessionPath: [Int] = []
 
-    enum Tab { case sessions, log }
+    enum Tab { case sessions, trends, log }
 
     var body: some View {
         TabView(selection: $tab) {
             SwiftUI.Tab("Sessions", systemImage: "timer", value: Tab.sessions) {
                 SessionsTab(path: $sessionPath)
             }
-            SwiftUI.Tab("Log", systemImage: "list.bullet.rectangle", value: Tab.log) {
+            SwiftUI.Tab("Trends", systemImage: "chart.line.uptrend.xyaxis", value: Tab.trends) {
+                TrendsTab()
+            }
+            SwiftUI.Tab("Log",systemImage: "list.bullet.rectangle", value: Tab.log) {
                 LogTab()
             }
         }
@@ -68,17 +71,23 @@ struct SessionsTab: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(Recipes.all) { recipe in
-                        NavigationLink(value: recipe.id) { LengthRow(recipe: recipe) }
-                    }
-                } footer: {
-                    if let last = entries.first {
-                        Text("Last session \(last.startedAt.formatted(.relative(presentation: .named))).")
+                        NavigationLink(value: recipe.id) { SessionTile(recipe: recipe) }
+                            .buttonStyle(.plain)
                     }
                 }
+                if let last = entries.first {
+                    Text("Last session \(last.startedAt.formatted(.relative(presentation: .named))).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                }
             }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Sessions")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -178,19 +187,42 @@ struct LogTab: View {
     }
 }
 
-/// A session length choice: "20 minutes" and a coloured bar of the steps.
-struct LengthRow: View {
+/// A session length tile, like the widget's shortcuts: big "20 min", an optional
+/// name ("Power pump"), and a coloured bar of the steps.
+struct SessionTile: View {
     let recipe: Recipe
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(recipe.title).font(.headline)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(recipe.id == 0 ? "Test" : "\(recipe.id)")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                Text(recipe.id == 0 ? "10 s steps" : "min")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            if let name {
+                Text(name)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
             StepBar(steps: recipe.steps)
-                .padding(.top, 6)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(recipe.title)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// "Power pump" from "Power pump · 60 min"; nil for plain lengths.
+    private var name: String? {
+        guard recipe.id > 0, let dot = recipe.title.range(of: " · ") else { return nil }
+        return String(recipe.title[..<dot.lowerBound])
     }
 }
 
