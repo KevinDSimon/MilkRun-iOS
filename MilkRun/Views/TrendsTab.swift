@@ -25,9 +25,12 @@ struct TrendsTab: View {
                             DailyTrendCard(entries: entries, side: side)
                             TimeOfDayCard(entries: entries, side: side)
 
-                            Text("Based on every session in the log.")
-                                .font(.footnote)
+                            Text(entries.contains(where: \.isPowerPump)
+                                 ? "Based on every session in the log. Power pumps count toward day totals but not per-session numbers."
+                                 : "Based on every session in the log.")
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                         .padding()
                     }
@@ -77,10 +80,23 @@ private struct Card<Content: View>: View {
 
 private struct DayAmount: Identifiable {
     let day: Date
+    /// Everything pumped that day, power pumps included.
     let ounces: Double
     let sessions: Int
-    var perSession: Double { sessions > 0 ? ounces / Double(sessions) : 0 }
+    let powerPumps: Int
+    /// Ounces per session, leaving out power pumps: an hour of power pumping isn't
+    /// comparable to a 20-minute session. Nil when every session was a power pump.
+    let perSession: Double?
     var id: Date { day }
+
+    init(day: Date, entries: [LogEntry], side: Side) {
+        let regular = entries.filter { !$0.isPowerPump }
+        self.day = day
+        ounces = entries.reduce(0) { $0 + side.amount($1) }
+        sessions = entries.count
+        powerPumps = entries.count - regular.count
+        perSession = regular.isEmpty ? nil : regular.reduce(0) { $0 + side.amount($1) } / Double(regular.count)
+    }
 }
 
 /// Names used in the daily trend sentence.
@@ -117,7 +133,7 @@ private struct DailyTrendCard: View {
         let today = calendar.startOfDay(for: Date())
         return Dictionary(grouping: entries) { calendar.startOfDay(for: $0.startedAt) }
             .filter { $0.key < today }
-            .map { DayAmount(day: $0.key, ounces: $0.value.reduce(0) { $0 + side.amount($1) }, sessions: $0.value.count) }
+            .map { DayAmount(day: $0.key, entries: $0.value, side: side) }
             .sorted { $0.day < $1.day }
     }
 
@@ -132,16 +148,12 @@ private struct DailyTrendCard: View {
                 let shown = selectedDay(in: days) ?? days.last!
                 headline(shown, isSelection: selected != nil, days: days)
                 chart(days, highlighted: selectedDay(in: days))
-                if let trend = trendSentence(days) {
-                    Text(trend)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                trendStats(days)
             }
         }
     }
 
-    /// Big number for the touched day, or the most recent full day with its change from the day before.
+    /// Big number for the touched day, or the most recent full day.
     private func headline(_ day: DayAmount, isSelection: Bool, days: [DayAmount]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(day.day, format: .dateTime.weekday(.wide).month(.abbreviated).day())
@@ -150,15 +162,12 @@ private struct DailyTrendCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(ounces(day.ounces)).font(.system(.largeTitle, design: .rounded, weight: .semibold))
                 Text("oz").font(.headline).foregroundStyle(.secondary)
-                Spacer()
-                if let change = change(for: day, in: days) {
-                    Text(change.text)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(change.up ? .green : change.down ? .red : .secondary)
-                }
             }
-            Text("\(day.sessions == 1 ? "1 session" : "\(day.sessions) sessions") · \(ounces((day.perSession * 4).rounded() / 4)) oz per session")
-                .font(.footnote)
+            Text([day.sessions == 1 ? "1 session" : "\(day.sessions) sessions",
+                  day.perSession.map { "\(ounces(($0 * 4).rounded() / 4)) oz per session" }]
+                .compactMap { $0 }
+                .joined(separator: " · "))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .monospacedDigit()
@@ -181,6 +190,14 @@ private struct DailyTrendCard: View {
                         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     PointMark(x: .value("Day", point.day, unit: .day), y: .value("Ounces", point.ounces))
                         .symbolSize(highlighted?.day == point.day ? 90 : 22)
+                        // Power pump days get a bolt, so she can watch the days after for a rise.
+                        .annotation(position: .top, spacing: 4) {
+                            if point.powerPumps > 0 {
+                                Image(systemName: "bolt.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.rest)
+                            }
+                        }
                 }
                 selectionRule(highlighted)
             }
@@ -197,10 +214,21 @@ private struct DailyTrendCard: View {
             .modifier(SharedDays(days: days, span: spanDays(days), selected: $selected, scrollX: scrollBinding(days)))
             .frame(height: 180)
             .accessibilityLabel("\(side.rawValue) ounces per day")
+            // Room between the two charts, so the sessions strip reads as its own chart.
+            .padding(.bottom, 16)
 
-            Text("Sessions")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack {
+                Text("Sessions")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if days.contains(where: { $0.powerPumps > 0 }) {
+                    Label("Power pump day", systemImage: "bolt.fill")
+                        .foregroundStyle(Color.rest)
+                }
+            }
+            .font(.subheadline)
+            // Keep the label row off the strip's top grid line.
+            .padding(.bottom, 10)
             Chart {
                 ForEach(days) { point in
                     BarMark(x: .value("Day", point.day, unit: .day), y: .value("Sessions", point.sessions), width: .ratio(0.55))
@@ -262,37 +290,56 @@ private struct DailyTrendCard: View {
         return days.first { $0.day == day }
     }
 
-    /// "+1.25 oz vs day before".
-    private func change(for day: DayAmount, in days: [DayAmount]) -> (text: String, up: Bool, down: Bool)? {
-        guard let index = days.firstIndex(where: { $0.day == day.day }), index > 0 else { return nil }
-        let diff = day.ounces - days[index - 1].ounces
-        let sign = diff > 0 ? "+" : diff < 0 ? "−" : "±"
-        return ("\(sign)\(ounces(abs(diff))) oz vs day before", diff > 0, diff < 0)
-    }
-
-    /// "Day total: up about 0.4 oz a day. Per session: steady." Both lines, so it's
-    /// clear whether supply grew or there were just more sessions.
-    private func trendSentence(_ days: [DayAmount]) -> String? {
+    /// "Past 2 weeks  ↑ 0.4 oz a day (Day total)  ↑ 0.1 oz a day (Per session)".
+    /// Both, so it's clear whether supply grew or there were just more sessions.
+    @ViewBuilder
+    private func trendStats(_ days: [DayAmount]) -> some View {
         let recent = Array(days.suffix(visibleDays))
-        guard recent.count >= 3,
-              let total = slope(recent, \.ounces),
-              let perSession = slope(recent, \.perSession) else { return nil }
-        let lead = days.count > visibleDays ? "Last \(visibleDays) days. " : ""
-        return "\(lead)\(totalSeries): \(describe(total)). \(perSessionSeries): \(describe(perSession))."
+        if recent.count >= 3, let total = slope(recent, { $0.ounces }), let perSession = slope(recent, { $0.perSession }) {
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(recent.count >= visibleDays ? "Past 2 weeks" : "Past \(recent.count) days")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    trendFigure(total, label: totalSeries)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    trendFigure(perSession, label: perSessionSeries)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
     }
 
-    private func describe(_ slope: Double) -> String {
-        let perDay = abs(slope).formatted(.number.precision(.fractionLength(slope.magnitude < 0.1 ? 2 : 1)))
-        if abs(slope) < 0.05 { return "steady" }
-        return slope > 0 ? "up about \(perDay) oz a day" : "down about \(perDay) oz a day"
+    private func trendFigure(_ slope: Double, label: String) -> some View {
+        let flat = abs(slope) < 0.05
+        let amount = abs(slope).formatted(.number.precision(.fractionLength(abs(slope) < 0.1 ? 2 : 1)))
+        let color: Color = flat ? .secondary : slope > 0 ? .green : .red
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: flat ? "arrow.right" : slope > 0 ? "arrow.up" : "arrow.down")
+                    .foregroundStyle(color)
+                    .fontWeight(.bold)
+                Text(flat ? "Steady" : "\(amount) oz a day")
+                    .fontWeight(.semibold)
+            }
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(flat ? "steady" : "\(slope > 0 ? "up" : "down") \(amount) ounces a day")")
     }
 
     /// Straight-line fit across the window, so one odd day doesn't decide it.
-    private func slope(_ days: [DayAmount], _ value: KeyPath<DayAmount, Double>) -> Double? {
-        guard let first = days.first?.day else { return nil }
-        let xs = days.map { $0.day.timeIntervalSince(first) / 86_400 }
-        let ys = days.map { $0[keyPath: value] }
-        let n = Double(days.count)
+    /// Days with no value (only power pumps, for per session) are skipped.
+    private func slope(_ days: [DayAmount], _ value: (DayAmount) -> Double?) -> Double? {
+        let points = days.compactMap { day in value(day).map { (day.day, $0) } }
+        guard points.count >= 3, let first = points.first?.0 else { return nil }
+        let xs = points.map { $0.0.timeIntervalSince(first) / 86_400 }
+        let ys = points.map(\.1)
+        let n = Double(points.count)
         let meanX = xs.reduce(0, +) / n
         let meanY = ys.reduce(0, +) / n
         let spread = xs.reduce(0) { $0 + ($1 - meanX) * ($1 - meanX) }
@@ -346,8 +393,9 @@ private struct TimeOfDayCard: View {
     let side: Side
     @State private var selectedAngle: Double?
 
+    /// Power pumps are left out: an hour-long session would make its part of the day look stronger.
     private var parts: [PartTotal] {
-        let grouped = Dictionary(grouping: entries) { DayPart($0.startedAt) }
+        let grouped = Dictionary(grouping: entries.filter { !$0.isPowerPump }) { DayPart($0.startedAt) }
         return DayPart.allCases.compactMap { part in
             guard let list = grouped[part], !list.isEmpty else { return nil }
             return PartTotal(part: part, ounces: list.reduce(0) { $0 + side.amount($1) }, sessions: list.count)
@@ -362,12 +410,14 @@ private struct TimeOfDayCard: View {
         let focus = selectedPart(parts) ?? best
         Card(title: "Time of Day") {
             if total == 0 {
-                Text("No ounces logged yet.")
+                Text("No ounces logged yet, apart from power pumps.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 Chart(parts) { item in
-                    SectorMark(angle: .value("Ounces", item.ounces),
+                    // Slices are sized by ounces per session, so the biggest slice is
+                    // always the part of the day that's popped out and named in the middle.
+                    SectorMark(angle: .value("Ounces per session", item.perSession),
                                innerRadius: .ratio(0.62),
                                outerRadius: .ratio(item.part == focus?.part ? 1 : 0.92),
                                angularInset: 2)
@@ -383,11 +433,13 @@ private struct TimeOfDayCard: View {
                         if let frame = proxy.plotFrame, let focus {
                             let rect = geo[frame]
                             VStack(spacing: 2) {
-                                Text(focus.part.rawValue).font(.subheadline.weight(.semibold))
+                                Text(focus.part.rawValue)
+                                    .font(.subheadline)
                                 Text("\(ounces(round4(focus.perSession))) oz")
                                     .font(.system(.title2, design: .rounded, weight: .semibold))
-                                Text(selectedAngle == nil ? "most per session" : "per session")
-                                    .font(.caption)
+                                // Short enough to fit inside the ring; the pop-out shows which is most.
+                                Text("per session")
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             .monospacedDigit()
@@ -401,34 +453,35 @@ private struct TimeOfDayCard: View {
 
                 VStack(spacing: 10) {
                     ForEach(parts) { item in
-                        legendRow(item, share: item.ounces / total, isBest: item.part == best?.part)
+                        // Bold follows the popped-out slice: the best one, or the one being touched.
+                        legendRow(item, isBest: item.part == best?.part, isFocus: item.part == focus?.part)
                     }
                 }
             }
         }
     }
 
-    private func legendRow(_ item: PartTotal, share: Double, isBest: Bool) -> some View {
+    private func legendRow(_ item: PartTotal, isBest: Bool, isFocus: Bool) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Circle().fill(item.part.color).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.part.rawValue).fontWeight(isBest ? .semibold : .regular)
+                Text(item.part.rawValue).fontWeight(isFocus ? .semibold : .regular)
                 Text(item.part.hours)
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 1) {
-                Text(share, format: .percent.precision(.fractionLength(0)))
-                    .fontWeight(isBest ? .semibold : .regular)
-                Text("\(ounces(round4(item.perSession))) oz each")
-                    .font(.footnote)
+                Text("\(ounces(round4(item.perSession))) oz")
+                    .fontWeight(isFocus ? .semibold : .regular)
+                Text("per session")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
         .monospacedDigit()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.part.rawValue), \(item.part.hours): \(Int((share * 100).rounded())) percent of ounces, \(ounces(round4(item.perSession))) ounces per session\(isBest ? ", most per session" : "")")
+        .accessibilityLabel("\(item.part.rawValue), \(item.part.hours): \(ounces(round4(item.perSession))) ounces per session\(isBest ? ", the most" : "")")
     }
 
     /// The donut reports the touched angle as a running total; find which slice it falls in.
@@ -436,7 +489,7 @@ private struct TimeOfDayCard: View {
         guard let selectedAngle else { return nil }
         var running = 0.0
         for item in parts {
-            running += item.ounces
+            running += item.perSession
             if selectedAngle <= running { return item }
         }
         return nil

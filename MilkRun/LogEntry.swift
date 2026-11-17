@@ -24,6 +24,9 @@ final class LogEntry {
     }
 
     var total: Double { left + right }
+
+    /// Power pumping: from the timer's power pump, or marked as one when logged by hand.
+    var isPowerPump: Bool { recipe == Recipes.powerPumpRecipe }
 }
 
 /// "4.25" without trailing zeros.

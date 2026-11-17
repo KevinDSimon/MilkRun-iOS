@@ -43,7 +43,11 @@ enum Recipes {
     /// A pump-off break (cycle 0 marks it).
     private static func rest(_ minutes: Double) -> Raw { (minutes, 0, "") }
 
-    private static let names: [Int: String] = [60: "Power pump"]
+    /// Length of the power pumping routine. Its log entries are saved with recipe "60 min".
+    static let powerPumpMinutes = 60
+    static var powerPumpRecipe: String { "\(powerPumpMinutes) min" }
+
+    private static let names: [Int: String] = [powerPumpMinutes: "Power pump"]
 
     static let all: [Recipe] = {
         var list = plans.map { minutes, raw in

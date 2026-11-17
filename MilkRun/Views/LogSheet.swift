@@ -13,6 +13,7 @@ struct LogSheet: View {
     @State private var minutes: Int?
     @State private var when = Date()
     @State private var note = ""
+    @State private var powerPump = false
     @State private var confirmDiscard = false
     @FocusState private var focused: Bool
 
@@ -37,8 +38,12 @@ struct LogSheet: View {
                 if isManual {
                     Section {
                         DatePicker("When", selection: $when, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+                        Toggle("Power pump", isOn: $powerPump)
+                            .onChange(of: powerPump) { _, isOn in
+                                if isOn && minutes == nil { minutes = Recipes.powerPumpMinutes }
+                            }
                     } footer: {
-                        Text("Pumped without the timer? Add it here.")
+                        Text("Pumped without the timer? Add it here. Mark power pumps so Trends can tell them apart.")
                     }
                 } else {
                     Section {
@@ -107,9 +112,10 @@ struct LogSheet: View {
     }
 
     private func save() {
-        // Matches the web app: blank minutes are stored as 0, and a manual entry has no recipe.
+        // Matches the web app: blank minutes are stored as 0, and a manual entry has no
+        // recipe unless it's marked as a power pump (saved the same way as the timer's).
         let recipe: String = switch run?.recipeID {
-        case nil: ""
+        case nil: powerPump ? Recipes.powerPumpRecipe : ""
         case 0: "Test"
         case let id?: "\(id) min"
         }
