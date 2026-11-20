@@ -19,6 +19,7 @@ Step changes must alert her when the app is in the background or the phone is lo
 - Team `XQV2DS499B`, automatic signing. Bundle ID `com.kevinsimon.milkrun`. iOS 18 minimum.
 
 ## Constraints
+- The Live Activity switches steps on its own (`EachStep` in `LiveActivityView.swift`): each step is drawn stacked and masked by system progress-bar timers. iOS rejects a card over about 2 MB (log: `archiveTooLarge`) and ends it. Each mask and each timer adds to the size, so keep one mask per piece per step and draw anything shared outside the pieces (power pump ≈ 1.5 MB). Check `SystemData/com.apple.chrono/activities/*.activity-archive` sizes in the simulator after layout changes.
 - Session plans and tip wording must match the web app (`Recipes.swift`).
 - CSV export columns must match the web app's export, so a future import works.
 - Deleting the app erases the log. Export first.

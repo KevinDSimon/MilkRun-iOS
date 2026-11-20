@@ -15,6 +15,8 @@ struct LogSheet: View {
     @State private var note = ""
     @State private var powerPump = false
     @State private var confirmDiscard = false
+    /// Set on the first Save tap, so extra taps while the sheet closes don't log it again.
+    @State private var saved = false
     @FocusState private var focused: Bool
 
     private var isManual: Bool { run == nil }
@@ -97,6 +99,7 @@ struct LogSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: save) { Label("Save", systemImage: "checkmark") }
                         .buttonStyle(.borderedProminent)
+                        .disabled(saved)
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -112,6 +115,8 @@ struct LogSheet: View {
     }
 
     private func save() {
+        guard !saved else { return }
+        saved = true
         // Matches the web app: blank minutes are stored as 0, and a manual entry has no
         // recipe unless it's marked as a power pump (saved the same way as the timer's).
         let recipe: String = switch run?.recipeID {

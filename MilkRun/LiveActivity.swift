@@ -32,7 +32,7 @@ enum LiveActivity {
             Task { await activity.update(content) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             let attributes = PumpActivityAttributes(
-                title: run.title, sessionID: id, stepModes: run.steps.map(\.mode))
+                title: run.title, sessionID: id, plan: run.steps.map(PlanStep.init))
             _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
         }
     }
@@ -53,11 +53,14 @@ enum LiveActivity {
         var state = PumpActivityAttributes.ContentState(
             mode: step.mode, cycle: step.cycle, vacuum: step.vacuum,
             stepNumber: i + 1, stepCount: run.steps.count, stepSeconds: step.seconds, next: next)
+        state.stepDurations = run.steps.map(\.seconds)
 
         if run.phase == .running {
             state.stepStart = run.date(atPosition: run.stepEnd(i) - step.seconds)
             state.stepEnd = run.date(atPosition: run.stepEnd(i))
             state.sessionEnd = run.date(atPosition: run.total)
+            // The card switches steps on its own at these times, even with the app asleep.
+            state.stepStarts = run.steps.indices.compactMap { run.date(atPosition: run.stepEnd($0) - run.steps[$0].seconds) }
         } else {
             state.pausedStepRemaining = run.stepEnd(i) - position
             state.pausedSessionRemaining = run.total - position

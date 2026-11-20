@@ -1,25 +1,26 @@
 # Handoff: Milk Run iOS
 
 ## Current goal
-Make the Live Activity show the correct step while the phone is locked.
+Live Activity moves to the next step on its own while the app is asleep. Confirm it on her iPhone.
 
-## Done
-- Feedback round 1 (committed 6aa8eb6): step alerts 5 s early ("Next: …"), last-session line, removed alerts note.
-- Round 2 (not committed yet):
-  - App stays awake during a running session: background audio mode (`MilkRun-Info.plist`) plus a zero-volume looping player (`Chime.keepAwake`), restarted after phone calls/Siri. Stops when paused or finished.
-  - Because the app keeps running, the engine moves the Live Activity to each new step on time, even when locked.
-  - In-app chimes stay quiet in the background (`SessionEngine.inBackground`); the alerts sound instead.
-  - Live Activity carries a `sessionID`; a card left over from an earlier session is ended and replaced, so the title and step bar match the current recipe.
+## Done (not committed yet)
+- Self-advancing Live Activity: the card carries the step plan and each step's start time. Every step is drawn stacked, and each copy shows only during its own window, switched by system progress-bar timers (`EachStep`, `TimeWindow`, `progressMask` in `MilkRunLiveActivity/LiveActivityView.swift`). The app sends a new schedule on start, pause, resume, skip and +1 min (`MilkRun/LiveActivity.swift`).
+- The card carries every remaining step, so a whole power pump advances with the app asleep. To fit iOS's ~2 MB card limit: one mask per piece per step (both switches in one mask), the step's mode, settings, countdown, step number and Next line are one piece, the session timer is drawn once, and the step bar is one mask over the whole session (segments sized by step length). Timers use the iOS 18 timer format, which is stored smaller.
+- Layout change: "Step 4 of 10" with "43:36 left" on the right, then Next, then the bar at the bottom.
+- Dynamic Island compact shows cycle ("C54") instead of vacuum.
+- Log: Save works only once (duplicate rows came from repeated taps). "Per session, past 7 days" leaves out power pumps, like Trends.
 
 ## Decisions
-- Background audio is the only way to update the Live Activity without a push server. Fine for an Xcode install; App Review would likely reject it.
-- 5 s early alert kept; the Live Activity now switches at the actual change.
+- No push server. AlarmKit and scheduled Live Activity starts don't fit multi-step plans.
+- iOS rejects cards over about 2 MB (`archiveTooLarge`). A 10-step power pump from step 1 is about 1.5 MB in the simulator. See the CLAUDE.md constraint.
 
 ## Verified (simulator, iPhone 17)
-Build passes. Test session in background/locked: Lock Screen card advanced to "Expression · Cycle 46 · Step 5 of 5" on its own.
+With the app process frozen (like iOS suspending it), the island and Lock Screen advanced through every step to "Session done". No ghosting. Pause holds the time. Skips and +1 min carry over. Triple-tapping Save logs once.
 
-## Not verified yet
-On her iPhone: a full session locked, battery use, music playing alongside, a phone call mid-session.
+## Not verified
+On her iPhone: a real locked session with music or video playing, card size on the device, and battery use.
 
 ## Next action
-Install from Xcode on her iPhone and run a real session with the phone locked.
+Install from Xcode. Run the Debug "Test (10 s steps)" session and lock the phone, then run a real session while playing a video in another app.
+
+Her existing log still has 3 duplicate rows on Nov 17 (two extra at 7:00 PM, one extra at 12:06 AM). She is deleting those by hand.

@@ -149,12 +149,13 @@ struct LogTab: View {
 
     private var todaySection: some View {
         let todays = entries.filter { Calendar.current.isDateInToday($0.startedAt) }
-        let week = entries.filter { $0.startedAt > Date().addingTimeInterval(-7 * 86_400) }
+        // Per session, leaving out power pumps, the same way Trends counts it.
+        let week = entries.filter { $0.startedAt > Date().addingTimeInterval(-7 * 86_400) && !$0.isPowerPump }
         let average = week.isEmpty ? nil : week.reduce(0) { $0 + $1.total } / Double(week.count)
         return Section("Summary") {
             LabeledContent("Pumped today", value: "\(ounces(todays.reduce(0) { $0 + $1.total })) oz")
             LabeledContent("Sessions today", value: "\(todays.count)")
-            LabeledContent("7-day average", value: average.map { "\($0.formatted(.number.precision(.fractionLength(1)))) oz" } ?? "–")
+            LabeledContent("Per session, past 7 days", value: average.map { "\($0.formatted(.number.precision(.fractionLength(1)))) oz" } ?? "–")
         }
         .monospacedDigit()
     }
