@@ -1,6 +1,6 @@
 # Milk Run (iOS)
 
-Native SwiftUI version of the Milk Run pumping timer (web app: `../milk-run`). Installed straight from Xcode onto one iPhone 16; not on the App Store or TestFlight.
+Native SwiftUI version of the Milk Run pumping timer (web app: `../milk-run`, public repo `KevinDSimon/MilkRun`). This app: private repo `KevinDSimon/MilkRun-iOS`. Installed straight from Xcode onto one iPhone 16; not on the App Store or TestFlight.
 
 ## Why native
 Step changes must alert her when the app is in the background or the phone is locked. The app schedules a local notification for every step boundary, and shows a Live Activity (Dynamic Island and Lock Screen).
